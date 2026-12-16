@@ -42,3 +42,22 @@ def show_rename(old, new, from_file=False, warning=""):
 
 def show_skip(name, reason):
     print(f"{paint('SKIP', YELLOW)} {name}\n     {reason}\n")
+
+
+def show_plan(decisions):
+    """Print each decision as it comes. Return (renames, already_correct, skipped)."""
+    plan, same, skipped, footnote = [], 0, 0, False
+    for d in decisions:
+        if d.error:
+            skipped += 1
+            show_skip(d.path.name, d.error)
+        elif d.target.name == d.path.name:
+            same += 1
+        else:
+            plan.append((d.path, d.target))
+            footnote = footnote or d.from_file
+            show_rename(d.path.name, d.target.name, d.from_file, "" if d.verified
+                        else "UNVERIFIED: ID and version taken from the filename")
+    if footnote:
+        print("* not in TitleDB: name taken from the file itself")
+    return plan, same, skipped

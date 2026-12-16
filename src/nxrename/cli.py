@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import config, renamer
 from .dedupe import find_identical
+from .output import show_plan
 from .titledb import TitleDB
 from .tools import get_nstool
 
@@ -78,9 +79,9 @@ def main(argv=None):
         print(f"DELETE  {extra.relative_to(folder)}\n"
               f"        identical to {keep.relative_to(folder)}")
     doomed = {extra for extra, _ in extras}
-    plan, same, skipped = renamer.make_plan(
-        [f for f in files if f not in doomed], db, nstool, keys,
-        args.filename_fallback, args.dedupe, doomed)
+    namer = renamer.Namer(db, nstool, keys, args.filename_fallback)
+    plan, same, skipped = show_plan(renamer.make_plan(
+        [f for f in files if f not in doomed], namer, args.dedupe, doomed))
 
     if args.apply and (plan or extras):
         log, deleted, done, failed = renamer.apply_plan(plan, folder, extras)

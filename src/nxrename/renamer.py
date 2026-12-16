@@ -3,11 +3,11 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import NamedTuple, Optional
 
 from . import config
 from .metadata import READ_ERRORS, guess_from_filename, identify, read_control_name
 from .naming import build_name, main_item, name_from_file
-from .output import show_rename, show_skip
 
 
 def find_files(folder, recursive=False):
@@ -37,17 +37,49 @@ def rename(source, target):
         source.rename(target)
 
 
-def add_name_from_file(path, items, db, nstool, keys):
-    """For games TitleDB lacks (retail-only editions, very new releases)."""
-    main = main_item(items)
-    if main["type"] == "DLC" or main.get("name") or db.get(main["app"]) or db.get(main["id"]):
-        return
-    try:
-        name = read_control_name(path, nstool, keys, main)
-    except READ_ERRORS:
-        return  # building the name will report what is missing
-    if name:
-        main["name"] = name
+class Namer:
+    """Works out the proper name of one file."""
+
+    def __init__(self, db, nstool=None, keys=None, filename_fallback=False):
+        self.db, self.nstool, self.keys = db, nstool, keys
+        self.filename_fallback = filename_fallback
+
+    def identify(self, path):
+        """Return (items, verified)."""
+        try:
+            return identify(path, self.nstool, self.keys), True
+        except READ_ERRORS:
+            if not self.filename_fallback:
+                raise
+            return guess_from_filename(path), False
+
+    def add_name_from_file(self, path, items):
+        """For games TitleDB lacks (retail-only editions, very new releases)."""
+        main = main_item(items)
+        if (main["type"] == "DLC" or main.get("name")
+                or self.db.get(main["app"]) or self.db.get(main["id"])):
+            return
+        try:
+            name = read_control_name(path, self.nstool, self.keys, main)
+        except READ_ERRORS:
+            return  # building the name will report what is missing
+        if name:
+            main["name"] = name
+
+    def decide(self, path):
+        items, verified = self.identify(path)
+        self.add_name_from_file(path, items)
+        target = path.with_name(build_name(items, self.db, path.suffix))
+        return Decision(path, target, name_from_file(items, self.db), verified)
+
+
+class Decision(NamedTuple):
+    """What to do with one file. `error` says why it is skipped."""
+    path: Path
+    target: Optional[Path] = None
+    from_file: bool = False  # the name is not in TitleDB
+    verified: bool = True
+    error: str = ""
 
 
 def size_text(path):
@@ -65,22 +97,13 @@ def duplicate_message(path, other, deduped):
             f"this file {size_text(path)}, that one {size_text(other)}: {verdict}")
 
 
-def make_plan(files, db, nstool, keys, filename_fallback=False, deduped=False, doomed=()):
-    """Print each decision. Return (renames, already_correct, skipped)."""
-    plan, claimed, skipped, same = [], {}, 0, 0
-    footnote = False
+def make_plan(files, namer, deduped=False, doomed=()):
+    """Yield a Decision per file. `doomed` files are about to be deleted."""
+    claimed = {}
     for path in files:
-        warning = ""
         try:
-            try:
-                items = identify(path, nstool, keys)
-            except READ_ERRORS:
-                if not filename_fallback:
-                    raise
-                items = guess_from_filename(path)
-                warning = "UNVERIFIED: ID and version taken from the filename"
-            add_name_from_file(path, items, db, nstool, keys)
-            target = path.with_name(build_name(items, db, path.suffix))
+            decision = namer.decide(path)
+            target = decision.target
             key = str(target).casefold()
             if key in claimed:
                 raise ValueError(duplicate_message(path, claimed[key], deduped))
@@ -88,19 +111,8 @@ def make_plan(files, db, nstool, keys, filename_fallback=False, deduped=False, d
                 raise ValueError(duplicate_message(path, target, deduped))
             claimed[key] = path
         except READ_ERRORS as e:
-            skipped += 1
-            show_skip(path.name, e)
-            continue
-        if target.name == path.name:
-            same += 1
-        else:
-            plan.append((path, target))
-            from_file = name_from_file(items, db)
-            footnote = footnote or from_file
-            show_rename(path.name, target.name, from_file, warning)
-    if footnote:
-        print("* not in TitleDB: name taken from the file itself")
-    return plan, same, skipped
+            decision = Decision(path, error=str(e))
+        yield decision
 
 
 def apply_plan(plan, folder, extras=()):
