@@ -84,3 +84,12 @@ def test_reads_english_title_from_nacp_plain_or_compressed():
     data[:2 + len(packed)] = struct.pack("<H", len(packed)) + packed
     data[0x3215] = 1
     assert parse_nacp(bytes(data)) == "My Game"
+
+
+def test_undo_renames_a_symlink_and_not_its_target(tmp_path):
+    real, link = tmp_path / "real.bin", tmp_path / "old.nsp"
+    real.write_bytes(b"1")
+    link.symlink_to(real)
+    log, *_ = renamer.apply_plan([(link, tmp_path / "new.nsp")], tmp_path)
+    assert renamer.undo(log) == 0
+    assert real.exists() and link.is_symlink() and link.exists()

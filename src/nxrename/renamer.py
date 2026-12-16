@@ -113,8 +113,8 @@ def apply_plan(plan, folder, extras=()):
                 failed += 1
                 print(f"FAILED  {extra.name}: {e}")
                 continue
-            out.write(json.dumps({"deleted": str(extra.resolve()),
-                                  "identical_to": str(keep.resolve())}) + "\n")
+            out.write(json.dumps({"deleted": os.path.abspath(extra),
+                                  "identical_to": os.path.abspath(keep)}) + "\n")
             out.flush()
             deleted += 1
         for source, target in plan:
@@ -124,7 +124,8 @@ def apply_plan(plan, folder, extras=()):
                 failed += 1
                 print(f"FAILED  {source.name}: {e}")
                 continue
-            out.write(json.dumps([str(source.resolve()), str(target.resolve())]) + "\n")
+            # not resolve(): for a symlink that would log the file it points to
+            out.write(json.dumps([os.path.abspath(source), os.path.abspath(target)]) + "\n")
             out.flush()
             done += 1
     return log, deleted, done, failed
