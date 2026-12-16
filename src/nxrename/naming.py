@@ -1,4 +1,4 @@
-"""Build the target filename: Game Name [ID][TYPE][vN].ext"""
+"""Build the target filename: Game Name [ID][TYPE][vN][+what else is inside].ext"""
 import re
 import unicodedata
 
@@ -44,6 +44,19 @@ def display_name(item, db):
     return dlc
 
 
+def contents_tag(items, main):
+    """What a multi-content file holds besides `main`: [+UPD v65536, 2 DLC]"""
+    others = [m for m in items if m is not main]
+    parts = []
+    for kind in ORDER:
+        found = [m for m in others if m["type"] == kind]
+        if kind == "UPD" and len(found) == 1:
+            parts.append(f"UPD v{found[0]['version']}")
+        elif found:
+            parts.append(f"{len(found)} {kind}")
+    return f"[+{', '.join(parts)}]" if parts else ""
+
+
 def build_name(items, db, ext):
     main = main_item(items)
     name = display_name(main, db)
@@ -52,10 +65,7 @@ def build_name(items, db, ext):
         raise ValueError(f"no name found for {main['id']} in TitleDB or in the file. "
                          f"Contains: {inside}")
     tags = f"[{main['id']}][{main['type']}][v{main['version']}]"
-    if len(items) > 1:  # multi-content cart or package: say what else is inside
-        extra = [f"{sum(m['type'] == t for m in items) - (main['type'] == t)}{letter}"
-                 for t, letter in (("BASE", "G"), ("UPD", "U"), ("DLC", "D"))]
-        tags += "[+" + "+".join(x for x in extra if not x.startswith("0")) + "]"
+    tags += contents_tag(items, main)
     suffix = f" {tags}{ext.lower()}"
     while len((name + suffix).encode("utf-8")) > 240:  # filesystem name limit
         name = name[:-1].rstrip(" .-")

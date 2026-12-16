@@ -4,7 +4,7 @@ import os
 import re
 from collections import defaultdict
 
-CANONICAL = re.compile(r" \[[0-9A-F]{16}\]\[(BASE|UPD|DLC)\]\[v\d+\](\[\+[\w+]+\])?\.\w+$")
+CANONICAL = re.compile(r" \[[0-9A-F]{16}\]\[(BASE|UPD|DLC)\]\[v\d+\](\[\+[\w+, ]+\])?\.\w+$")
 
 
 def sha256(path):

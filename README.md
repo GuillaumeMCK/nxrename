@@ -4,6 +4,9 @@ Renames `nsp`, `nsz`, `xci`, `xcz` and `nup` files to
 
     Game Name [TITLEID][BASE|UPD|DLC][vN].ext
 
+When one file also contains updates or DLC, a last tag lists them:
+`[BASE][v0][+UPD v327680, 2 DLC]` is the game plus update v327680 and two DLCs.
+
 Title ID, type and version come from the metadata inside each file. Names come
 from TitleDB.
 

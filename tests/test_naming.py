@@ -1,3 +1,4 @@
+from nxrename.dedupe import CANONICAL
 from nxrename.naming import build_name, clean
 from nxrename.titledb import pick_names
 
@@ -24,7 +25,15 @@ def test_dlc_is_prefixed_with_game_name():
 
 def test_bundle_is_tagged():
     items = [item("0100AAAAAAAA0800", "UPD"), item("0100AAAAAAAA0000", "BASE")]
-    assert build_name(items, DB, ".xci").endswith("[BASE][v0][+1U].xci")
+    assert build_name(items, DB, ".xci").endswith("[BASE][v0][+UPD v0].xci")
+
+
+def test_bundle_tag_shows_update_version_and_dlc_count():
+    items = [item("0100AAAAAAAA0000", "BASE"), item("0100AAAAAAAA0800", "UPD", 327680),
+             item("0100AAAAAAAA1001", "DLC"), item("0100AAAAAAAA1002", "DLC")]
+    name = build_name(items, DB, ".nsp")
+    assert name.endswith("[BASE][v0][+UPD v327680, 2 DLC].nsp")
+    assert CANONICAL.search(name)  # --dedupe must see it as well named
 
 
 def test_original_name_beats_switch_2_edition():
