@@ -88,9 +88,9 @@ def main(argv=None):
               f"skipped {skipped}, failed {failed}.")
         if done:
             print(f'Undo renames with: uv run nxrename --undo "{log}"')
-    else:
-        print(f"\n{len(extras)} to delete, {len(plan)} to rename, "
-              f"{same} already correct, {skipped} skipped.")
-        if plan or extras:
-            print("Dry run: nothing changed. Re-run with --apply.")
+        return 1 if failed else 0
+    print(f"\n{len(extras)} to delete, {len(plan)} to rename, "
+          f"{same} already correct, {skipped} skipped.")
+    if plan or extras:
+        print("Dry run: nothing changed. Re-run with --apply.")
     return 0

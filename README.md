@@ -66,6 +66,9 @@ To set a permanent folder:
 | `--filename-fallback` | for unreadable files, trust the ID and version in the name |
 | `--undo LOG` | reverse an `--apply` run |
 
+The exit code is 1 when a rename, deletion or undo step fails. Skipped files do
+not count as failures.
+
 Downloads are cached in `~/.cache/nxrename`
 (override with `NXRENAME_CACHE`).
 
