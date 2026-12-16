@@ -1,0 +1,20 @@
+[project]
+name = "nxrename"
+version = "0.2.0"
+description = "Rename Switch dumps from their own metadata and TitleDB"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+nxrename = "nxrename.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

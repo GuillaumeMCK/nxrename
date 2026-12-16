@@ -1,0 +1,90 @@
+"""Reader for .nup, a community container for decrypted dumps (NUP v1).
+
+Spec: https://github.com/a55uka/nup/blob/meow/SPEC.md
+Only the header, table of contents and per-package metadata are read.
+"""
+import hashlib
+import os
+import re
+import struct
+
+from .containers import read_at
+
+KINDS = {0: "BASE", 1: "UPD", 2: "DLC"}
+VERSION_TEXT = re.compile(rb"\d+(\.\d+)+")
+
+
+def parse_tlv(block):
+    records, at = {}, 0
+    while at + 8 <= len(block):
+        kind, size = struct.unpack_from("<H2xI", block, at)
+        if at + 8 + size > len(block):
+            break
+        records[kind] = block[at + 8:at + 8 + size]
+        at += 8 + size
+    return records
+
+
+def title_name(records):
+    """The spec numbers the name field 5, the reference packer writes it as 4.
+
+    The display version sits just before the name in both, which tells them
+    apart. If neither pattern fits, return nothing rather than guess.
+    """
+    if 0 in records or VERSION_TEXT.fullmatch(records.get(3, b"")):
+        raw = records.get(4)  # reference packer numbering
+    elif VERSION_TEXT.fullmatch(records.get(4, b"")) or 4 not in records:
+        raw = records.get(5)  # spec numbering
+    else:
+        raw = None
+    return raw.decode("utf-8", "replace").strip() if raw else None
+
+
+def entry(title_id, version, kind):
+    n = title_id
+    if kind == "UPD" and n >> 56 == 0x01 and n & 0x1FFF == 0:
+        n |= 0x800  # stored under the game's ID; use the update's own ID
+    app = n
+    if kind == "UPD" and n & 0x1FFF == 0x800:
+        app = n - 0x800
+    elif kind == "DLC":
+        app = (n & ~0xFFF) - 0x1000
+    return {"id": f"{n:016X}", "version": version, "type": kind, "app": f"{app:016X}"}
+
+
+def read_nup(path):
+    """All BASE/UPD/DLC packages in one .nup file."""
+    total = os.path.getsize(path)
+    with open(path, "rb") as f:
+        header = read_at(f, 0, 0x80)
+        if header[:4] != b"NUP\x01":
+            raise ValueError("not a version 1 NUP file")
+        toc_at, toc_size = struct.unpack_from("<QQ", header, 0x08)
+        file_size, count = struct.unpack_from("<QI", header, 0x40)
+        if file_size != total:
+            raise ValueError("file is truncated or has extra data")
+        if not 0 < count <= 4096 or not 0x30 + count * 0x40 <= toc_size <= min(total, 1 << 28):
+            raise ValueError("invalid NUP header")
+        toc = read_at(f, toc_at, toc_size)
+        if hashlib.sha256(toc).digest() != header[0x18:0x38]:
+            raise ValueError("NUP table of contents is corrupt (checksum mismatch)")
+
+        items, name = [], None
+        for i in range(count):
+            at = 0x30 + i * 0x40
+            title_id, version, kind, meta_at, meta_size = struct.unpack_from(
+                "<Q12xIB7xQI", toc, at)
+            if meta_size:
+                if meta_size > 16 << 20 or meta_at + meta_size > total:
+                    raise ValueError("invalid NUP metadata block")
+                name = name or title_name(parse_tlv(read_at(f, meta_at, meta_size)))
+            if kind in KINDS:
+                if not title_id:
+                    raise ValueError("NUP package has no Title ID")
+                items.append(entry(title_id, version, KINDS[kind]))
+    if not items:
+        raise ValueError("contains no game, update or DLC")
+    for item in items:
+        if name and item["type"] != "DLC":
+            item["name"] = name
+    return items

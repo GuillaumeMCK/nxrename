@@ -1,0 +1,67 @@
+import io
+import struct
+import zlib
+
+import pytest
+
+from nxrename import renamer
+from nxrename.containers import list_files
+from nxrename.metadata import guess_from_filename, parse_cnmt, parse_nacp
+
+
+def pfs0(name, data):
+    names = name.encode() + b"\0"
+    return (b"PFS0" + struct.pack("<II4x", 1, len(names))
+            + struct.pack("<QQI4x", 0, len(data), 0) + names + data)
+
+
+def test_reads_pfs0_table():
+    blob = pfs0("a.cnmt.nca", b"xyz")
+    [(name, offset, size)] = list_files(io.BytesIO(blob))
+    assert (name, blob[offset:offset + size]) == ("a.cnmt.nca", b"xyz")
+
+
+def test_junk_is_rejected():
+    with pytest.raises(ValueError):
+        list_files(io.BytesIO(b"junk" * 100))
+
+
+def test_update_cnmt_points_at_base_game():
+    data = bytearray(0x30)
+    struct.pack_into("<QIB", data, 0, 0x0100AAAAAAAA0800, 65536, 0x81)
+    struct.pack_into("<Q", data, 0x20, 0x0100AAAAAAAA0000)
+    assert parse_cnmt(bytes(data))["app"] == "0100AAAAAAAA0000"
+
+
+def test_filename_fallback_needs_a_version_for_updates(tmp_path):
+    with pytest.raises(ValueError):
+        guess_from_filename(tmp_path / "0100152000022800.nsp")
+
+
+def test_apply_then_undo(tmp_path):
+    source, target = tmp_path / "a.nsp", tmp_path / "b.nsp"
+    source.write_bytes(b"1")
+    log, _, done, failed = renamer.apply_plan([(source, target)], tmp_path)
+    assert (done, failed, target.exists()) == (1, 0, True)
+    assert renamer.undo(log) == 0 and source.exists()
+
+
+def test_never_overwrites(tmp_path):
+    (tmp_path / "a.nsp").write_bytes(b"1")
+    (tmp_path / "b.nsp").write_bytes(b"2")
+    with pytest.raises(FileExistsError):
+        renamer.rename(tmp_path / "a.nsp", tmp_path / "b.nsp")
+
+
+def test_reads_english_title_from_nacp_plain_or_compressed():
+    table = bytearray(0x3000)
+    table[0x300:0x307] = b"My Game"  # British entry only
+    plain = bytes(table) + bytes(0x1000)
+    assert parse_nacp(plain) == "My Game"
+
+    deflate = zlib.compressobj(wbits=-15)
+    packed = deflate.compress(bytes(table)) + deflate.flush()
+    data = bytearray(0x4000)
+    data[:2 + len(packed)] = struct.pack("<H", len(packed)) + packed
+    data[0x3215] = 1
+    assert parse_nacp(bytes(data)) == "My Game"

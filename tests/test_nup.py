@@ -1,0 +1,52 @@
+import hashlib
+import struct
+
+import pytest
+
+from nxrename.naming import build_name
+from nxrename.nup import read_nup
+
+
+def make_nup(path, packages, meta=b""):
+    """Smallest file the reader needs: header, package records, one meta block."""
+    size = 0x30 + 0x40 * len(packages)
+    meta_at = 0x80 + size
+    toc = struct.pack("<4sI40x", b"TOC\x01", len(packages))
+    for i, (tid, version, kind) in enumerate(packages):
+        has_meta = bool(meta) and i == 0
+        toc += struct.pack("<Q12xIB7xQI20x", tid, version, kind,
+                           meta_at if has_meta else 0, len(meta) if has_meta else 0)
+    total = meta_at + len(meta)
+    header = struct.pack("<4sHHQQ32sQQII16x32x", b"NUP\x01", 0x80, 1, 0x80, size,
+                         hashlib.sha256(toc).digest(), meta_at, total, len(packages), 0)
+    path.write_bytes(header + toc + meta)
+    return path
+
+
+def tlv(kind, payload):
+    return struct.pack("<H2xI", kind, len(payload)) + payload
+
+
+def test_update_stored_under_game_id_gets_its_own_id(tmp_path):
+    path = make_nup(tmp_path / "a.nup", [(0x0100AAAAAAAA0000, 0, 0),
+                                         (0x0100AAAAAAAA0000, 65536, 1)])
+    base, update = read_nup(path)
+    assert (update["id"], update["app"]) == ("0100AAAAAAAA0800", base["id"])
+
+
+@pytest.mark.parametrize("meta", [
+    tlv(5, b"My Game"),                        # spec numbering
+    tlv(3, b"1.2.0") + tlv(4, b"My Game"),     # reference packer numbering
+])
+def test_name_in_file_is_used_when_titledb_lacks_it(tmp_path, meta):
+    items = read_nup(make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 0, 0)], meta))
+    assert build_name(items, {}, ".nup") == "My Game [0400AAAAAAAA0000][BASE][v0].nup"
+
+
+def test_truncated_or_tampered_file_is_rejected(tmp_path):
+    path = make_nup(tmp_path / "a.nup", [(0x0100AAAAAAAA0000, 0, 0)])
+    good = path.read_bytes()
+    for bad in (good[:-1], good[:0x90] + b"!" + good[0x91:]):
+        path.write_bytes(bad)
+        with pytest.raises(ValueError):
+            read_nup(path)
