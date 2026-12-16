@@ -63,7 +63,7 @@ To set a permanent folder:
 | `-k FILE` | other location for `prod.keys` |
 | `--update-db` | refresh TitleDB (do this for new releases) |
 | `--nstool FILE` | use your own `nstool` |
-| `--filename-fallback` | for unreadable files, trust the ID and version in the name |
+| `--filename-fallback` | for unreadable files, trust the ID and version in the name (bundles are skipped) |
 | `--undo LOG` | reverse an `--apply` run |
 
 The exit code is 1 when a rename, deletion or undo step fails. Skipped files do

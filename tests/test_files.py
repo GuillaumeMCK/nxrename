@@ -53,6 +53,11 @@ def test_filename_fallback_types(tmp_path, name, kind, app):
     assert (item["type"], item["app"]) == (kind, app)
 
 
+def test_filename_fallback_leaves_bundles_alone(tmp_path):
+    with pytest.raises(ValueError, match="bundle"):
+        guess_from_filename(tmp_path / "G [0400AAAAAAAA0000][BASE][v0][+1 DLC].nup")
+
+
 def test_filename_fallback_refuses_unclear_switch_2_names(tmp_path):
     with pytest.raises(ValueError, match="game or an update"):
         guess_from_filename(tmp_path / "G [0400AAAAAAAA0000][v65536].nup")

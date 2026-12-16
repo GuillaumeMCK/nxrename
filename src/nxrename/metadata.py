@@ -120,6 +120,8 @@ def guess_from_filename(path):
     tag = re.search(r"\[(BASE|UPD|DLC)\]", path.name, re.I)
     if not tid:
         raise ValueError("no Title ID in filename either")
+    if "[+" in path.name:
+        raise ValueError("cannot check what else this bundle contains, name left as it is")
     tid = tid.group(1).upper()
     n = int(tid, 16)
     if n & 0x1000:  # DLC IDs are the game's ID + 0x1000 + a number
