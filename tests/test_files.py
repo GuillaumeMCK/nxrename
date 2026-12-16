@@ -38,6 +38,25 @@ def test_filename_fallback_needs_a_version_for_updates(tmp_path):
         guess_from_filename(tmp_path / "0100152000022800.nsp")
 
 
+@pytest.mark.parametrize("name, kind, app", [
+    ("G [0100AAAAAAAA0800][v65536].nsp", "UPD", "0100AAAAAAAA0000"),
+    ("G [0100AAAAAAAA1001][v0].nsp", "DLC", "0100AAAAAAAA0000"),
+    ("G [0400AAAAAAAA0000].nup", "BASE", "0400AAAAAAAA0000"),
+    ("G [0400AAAAAAAA0001][BASE][v65536].nup", "BASE", "0400AAAAAAAA0001"),
+    ("G [0400AAAAAAAA0000][UPD][v65536].nup", "UPD", "0400AAAAAAAA0000"),
+    ("G [0400AAAAAAAA0800][v65536].nup", "UPD", "0400AAAAAAAA0000"),
+    ("G [0400AAAAAAAA1001][v0].nup", "DLC", "0400AAAAAAAA0000"),
+])
+def test_filename_fallback_types(tmp_path, name, kind, app):
+    [item] = guess_from_filename(tmp_path / name)
+    assert (item["type"], item["app"]) == (kind, app)
+
+
+def test_filename_fallback_refuses_unclear_switch_2_names(tmp_path):
+    with pytest.raises(ValueError, match="game or an update"):
+        guess_from_filename(tmp_path / "G [0400AAAAAAAA0000][v65536].nup")
+
+
 def test_apply_then_undo(tmp_path):
     source, target = tmp_path / "a.nsp", tmp_path / "b.nsp"
     source.write_bytes(b"1")

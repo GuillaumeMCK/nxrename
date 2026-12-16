@@ -115,14 +115,28 @@ def identify(path, nstool, keys):
 
 def guess_from_filename(path):
     """Unverified fallback: only for names that already carry ID and version."""
-    tid = re.search(r"(?<![0-9A-Fa-f])(01[0-9A-Fa-f]{14})(?![0-9A-Fa-f])", path.name)
+    tid = re.search(r"(?<![0-9A-Fa-f])(0[14][0-9A-Fa-f]{14})(?![0-9A-Fa-f])", path.name)
     ver = re.search(r"\[v(\d+)\]", path.name, re.I)
+    tag = re.search(r"\[(BASE|UPD|DLC)\]", path.name, re.I)
     if not tid:
         raise ValueError("no Title ID in filename either")
     tid = tid.group(1).upper()
     n = int(tid, 16)
-    kind = {0: "BASE", 0x800: "UPD"}.get(n & 0x1FFF, "DLC")
-    app = n if kind == "BASE" else (n - 0x800 if kind == "UPD" else (n & ~0xFFF) - 0x1000)
+    if n & 0x1000:  # DLC IDs are the game's ID + 0x1000 + a number
+        kind = "DLC"
+    elif n & 0xFFF == 0x800:
+        kind = "UPD"
+    elif tid.startswith("04"):  # Switch 2 updates can share the game's ID
+        if not tag and ver and int(ver.group(1)):
+            raise ValueError("filename does not say whether this is a game or an update")
+        kind = "UPD" if tag and tag.group(1).upper() == "UPD" else "BASE"
+    else:
+        kind = "DLC" if n & 0xFFF else "BASE"
+    app = n
+    if kind == "UPD" and n & 0xFFF == 0x800:
+        app = n - 0x800
+    elif kind == "DLC":
+        app = (n & ~0xFFF) - 0x1000
     if not ver and kind != "BASE":
         raise ValueError("no version in filename")
     return [{"id": tid, "version": int(ver.group(1)) if ver else 0,
