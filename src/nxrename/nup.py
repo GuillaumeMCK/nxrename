@@ -9,6 +9,7 @@ import re
 import struct
 
 from .containers import read_at
+from .titleid import make_item
 
 KINDS = {0: "BASE", 1: "UPD", 2: "DLC"}
 VERSION_TEXT = re.compile(rb"\d+(\.\d+)+[a-z]?", re.I)  # "1.2.0", "2.0.1a"
@@ -51,12 +52,7 @@ def entry(title_id, version, kind):
     n = title_id
     if kind == "UPD" and n >> 56 == 0x01 and n & 0x1FFF == 0:
         n |= 0x800  # stored under the game's ID; use the update's own ID
-    app = n
-    if kind == "UPD" and n & 0x1FFF == 0x800:
-        app = n - 0x800
-    elif kind == "DLC":
-        app = (n & ~0xFFF) - 0x1000
-    return {"id": f"{n:016X}", "version": version, "type": kind, "app": f"{app:016X}"}
+    return make_item(n, version, kind)
 
 
 def read_nup(path):

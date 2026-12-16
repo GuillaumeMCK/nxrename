@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .containers import list_files, read_at
 from .nup import read_nup
+from .titleid import make_item
 
 TYPES = {0x80: "BASE", 0x81: "UPD", 0x82: "DLC"}
 # everything that can go wrong with one bad file without stopping the batch
@@ -134,12 +135,6 @@ def guess_from_filename(path):
         kind = "UPD" if tag and tag.group(1).upper() == "UPD" else "BASE"
     else:
         kind = "DLC" if n & 0xFFF else "BASE"
-    app = n
-    if kind == "UPD" and n & 0xFFF == 0x800:
-        app = n - 0x800
-    elif kind == "DLC":
-        app = (n & ~0xFFF) - 0x1000
     if not ver and kind != "BASE":
         raise ValueError("no version in filename")
-    return [{"id": tid, "version": int(ver.group(1)) if ver else 0,
-             "type": kind, "app": f"{app:016X}"}]
+    return [make_item(n, int(ver.group(1)) if ver else 0, kind)]

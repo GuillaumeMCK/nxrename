@@ -98,6 +98,7 @@ Files with the same Title ID but different contents are never deleted.
       containers.py   nsp/xci file tables
       metadata.py     Title ID, type, version
       nup.py          .nup reader
+      titleid.py      how game, update and DLC IDs relate
       titledb.py      official names
       naming.py       filename format
       renamer.py      plan, apply, undo
