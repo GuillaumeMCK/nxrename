@@ -51,3 +51,18 @@ def test_truncated_or_tampered_file_is_rejected(tmp_path):
         path.write_bytes(bad)
         with pytest.raises(ValueError):
             read_nup(path)
+
+
+def test_table_of_contents_at_the_end_is_accepted(tmp_path):
+    path = make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 196608, 0)])
+    data = path.read_bytes()
+    toc, blob = data[0x80:], b"x" * 0x100
+    header = bytearray(data[:0x80])
+    struct.pack_into("<Q", header, 0x08, 0x80 + len(blob))  # table after the data
+    struct.pack_into("<Q", header, 0x40, 999999)            # size that does not match
+    good = bytes(header) + blob + toc
+    path.write_bytes(good)
+    assert read_nup(path)[0]["version"] == 196608
+    path.write_bytes(good[:-1])
+    with pytest.raises(ValueError):
+        read_nup(path)

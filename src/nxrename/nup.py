@@ -61,7 +61,11 @@ def read_nup(path):
             raise ValueError("not a version 1 NUP file")
         toc_at, toc_size = struct.unpack_from("<QQ", header, 0x08)
         file_size, count = struct.unpack_from("<QI", header, 0x40)
-        if file_size != total:
+        # Some packers put the table of contents last and a different size in the
+        # header. A table ending exactly at the end of the file (its checksum is
+        # verified below) proves that nothing was cut off.
+        toc_is_last = toc_at > 0x80 and toc_at + toc_size == total
+        if file_size != total and not toc_is_last:
             raise ValueError("file is truncated or has extra data")
         if not 0 < count <= 4096 or not 0x30 + count * 0x40 <= toc_size <= min(total, 1 << 28):
             raise ValueError("invalid NUP header")
