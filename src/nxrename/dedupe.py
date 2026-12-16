@@ -4,7 +4,9 @@ import os
 import re
 from collections import defaultdict
 
-CANONICAL = re.compile(r" \[[0-9A-F]{16}\]\[(BASE|UPD|DLC)\]\[v\d+\](\[\+[\w+, ]+\])?\.\w+$")
+EXTRA = r"(UPD v\d+|\d+ (BASE|UPD|DLC))"  # one entry of a [+UPD v65536, 2 DLC] tag
+CANONICAL = re.compile(r" \[[0-9A-F]{16}\]\[(BASE|UPD|DLC)\]\[v\d+\]"
+                       rf"(\[\+{EXTRA}(, {EXTRA})*\])?\.\w+$")
 
 
 def sha256(path):

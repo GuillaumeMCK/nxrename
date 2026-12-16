@@ -18,6 +18,14 @@ def test_keeps_the_well_named_copy(tmp_path):
     assert find_identical([a, good]) == [(a, good)]
 
 
+def test_prefers_the_current_tag_style_over_the_old_one(tmp_path):
+    old = tmp_path / "Game [0100AAAAAAAA0000][BASE][v0][+1D].nsp"
+    new = tmp_path / "Game [0100AAAAAAAA0000][BASE][v0][+1 DLC].nsp"
+    for path in (old, new):
+        path.write_bytes(b"same")
+    assert find_identical([old, new]) == [(old, new)]
+
+
 def test_same_size_but_different_content_is_kept(tmp_path):
     assert find_identical(files(tmp_path, a=b"1111", b=b"2222")) == []
 
