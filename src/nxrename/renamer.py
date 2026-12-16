@@ -7,6 +7,7 @@ from pathlib import Path
 from . import config
 from .metadata import READ_ERRORS, guess_from_filename, identify, read_control_name
 from .naming import build_name, main_item, name_from_file
+from .output import show_rename, show_skip
 
 
 def find_files(folder, recursive=False):
@@ -53,15 +54,16 @@ def duplicate_message(path, other, deduped):
         verdict = "same size: add --dedupe to compare contents"
     else:
         verdict = "sizes differ, so not identical"
-    return (f"same Title ID and version as {other.name}\n      "
+    return (f"same Title ID and version as {other.name}\n     "
             f"this file {size_text(path)}, that one {size_text(other)}: {verdict}")
 
 
 def make_plan(files, db, nstool, keys, filename_fallback=False, deduped=False, doomed=()):
     """Print each decision. Return (renames, already_correct, skipped)."""
     plan, claimed, skipped, same = [], {}, 0, 0
+    footnote = False
     for path in files:
-        note = ""
+        warning = ""
         try:
             try:
                 items = identify(path, nstool, keys)
@@ -69,11 +71,9 @@ def make_plan(files, db, nstool, keys, filename_fallback=False, deduped=False, d
                 if not filename_fallback:
                     raise
                 items = guess_from_filename(path)
-                note = "  (UNVERIFIED: from filename)"
+                warning = "UNVERIFIED: ID and version taken from the filename"
             add_name_from_file(path, items, db, nstool, keys)
             target = path.with_name(build_name(items, db, path.suffix))
-            if name_from_file(items, db):
-                note += "  (name from the file: not in TitleDB)"
             key = str(target).casefold()
             if key in claimed:
                 raise ValueError(duplicate_message(path, claimed[key], deduped))
@@ -82,13 +82,17 @@ def make_plan(files, db, nstool, keys, filename_fallback=False, deduped=False, d
             claimed[key] = path
         except READ_ERRORS as e:
             skipped += 1
-            print(f"SKIP  {path.name}\n      {e}")
+            show_skip(path.name, e)
             continue
         if target.name == path.name:
             same += 1
         else:
             plan.append((path, target))
-            print(f"{path.name}\n  ->  {target.name}{note}")
+            from_file = name_from_file(items, db)
+            footnote = footnote or from_file
+            show_rename(path.name, target.name, from_file, warning)
+    if footnote:
+        print("* not in TitleDB: name taken from the file itself")
     return plan, same, skipped
 
 

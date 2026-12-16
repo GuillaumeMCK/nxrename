@@ -29,6 +29,9 @@ Copy the keys dumped from your own console to `~/.switch/prod.keys`, then:
     uv run nxrename /path/to/roms           # dry run
     uv run nxrename /path/to/roms --apply   # rename
 
+The dry run shows each old and new name, with removed parts in red and added parts
+in green. Set `NO_COLOR=1` to turn colours off.
+
 `--setup` is optional: a normal run downloads anything missing.
 `prod.keys` is never downloaded.
 
@@ -95,4 +98,5 @@ Files with the same Title ID but different contents are never deleted.
       titledb.py      official names
       naming.py       filename format
       renamer.py      plan, apply, undo
+      output.py       old/new comparison
       dedupe.py       identical files
