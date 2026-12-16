@@ -37,6 +37,7 @@ def test_update_stored_under_game_id_gets_its_own_id(tmp_path):
 @pytest.mark.parametrize("meta", [
     tlv(5, b"My Game"),                        # spec numbering
     tlv(3, b"1.2.0") + tlv(4, b"My Game"),     # reference packer numbering
+    tlv(4, b"2.0.1a") + tlv(5, b"My Game"),    # version with a letter
 ])
 def test_name_in_file_is_used_when_titledb_lacks_it(tmp_path, meta):
     items = read_nup(make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 0, 0)], meta))

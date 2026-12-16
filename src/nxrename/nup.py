@@ -11,7 +11,7 @@ import struct
 from .containers import read_at
 
 KINDS = {0: "BASE", 1: "UPD", 2: "DLC"}
-VERSION_TEXT = re.compile(rb"\d+(\.\d+)+")
+VERSION_TEXT = re.compile(rb"\d+(\.\d+)+[a-z]?", re.I)  # "1.2.0", "2.0.1a"
 
 
 def parse_tlv(block):
