@@ -44,6 +44,12 @@ def test_name_in_file_is_used_when_titledb_lacks_it(tmp_path, meta):
     assert build_name(items, {}, ".nup") == "My Game [0400AAAAAAAA0000][BASE][v0].nup"
 
 
+def test_initials_are_spelled_out_from_the_dump_name(tmp_path):
+    meta = tlv(5, b"HWAoI") + tlv(8, b"Hyrule_Warriors_Age_of_Imprisonment")
+    items = read_nup(make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 0, 0)], meta))
+    assert items[0]["name"] == "Hyrule Warriors Age of Imprisonment"
+
+
 def test_truncated_or_tampered_file_is_rejected(tmp_path):
     path = make_nup(tmp_path / "a.nup", [(0x0100AAAAAAAA0000, 0, 0)])
     good = path.read_bytes()

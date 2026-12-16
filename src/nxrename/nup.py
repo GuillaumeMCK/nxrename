@@ -37,7 +37,14 @@ def title_name(records):
         raw = records.get(5)  # spec numbering
     else:
         raw = None
-    return raw.decode("utf-8", "replace").strip() if raw else None
+    if not raw:
+        return None
+    name = raw.decode("utf-8", "replace").strip()
+    # some dumps store only initials ("HWAoI"); the dump name then spells them out
+    dump = records.get(8, b"").decode("utf-8", "replace").replace("_", " ").split()
+    if len(dump) > 1 and "".join(w[0] for w in dump) == name:
+        return " ".join(dump)
+    return name
 
 
 def entry(title_id, version, kind):
