@@ -1,5 +1,6 @@
 import io
 import struct
+from pathlib import Path
 import zlib
 
 import pytest
@@ -93,3 +94,19 @@ def test_undo_renames_a_symlink_and_not_its_target(tmp_path):
     log, *_ = renamer.apply_plan([(link, tmp_path / "new.nsp")], tmp_path)
     assert renamer.undo(log) == 0
     assert real.exists() and link.is_symlink() and link.exists()
+
+
+def test_failed_case_only_rename_restores_the_name(tmp_path, monkeypatch):
+    source = tmp_path / "GAME.nsp"
+    source.write_bytes(b"1")
+    real_rename = Path.rename
+
+    def fail_on_target(self, target):
+        if Path(target).name == "game.nsp":
+            raise OSError("disk error")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", fail_on_target)
+    with pytest.raises(OSError, match="disk error"):
+        renamer.rename(source, tmp_path / "game.nsp")
+    assert [p.name for p in tmp_path.iterdir()] == ["GAME.nsp"]

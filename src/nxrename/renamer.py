@@ -25,9 +25,16 @@ def rename(source, target):
         raise FileExistsError(f"{target.name} already exists")
     if source.name.casefold() == target.name.casefold():  # NTFS case-only change
         temp = source.with_name(source.name + ".renaming")
+        if temp.exists():
+            raise FileExistsError(f"{temp.name} already exists")
         source.rename(temp)
-        source = temp
-    source.rename(target)
+        try:
+            temp.rename(target)
+        except OSError:
+            temp.rename(source)  # never leave a file under the temporary name
+            raise
+    else:
+        source.rename(target)
 
 
 def add_name_from_file(path, items, db, nstool, keys):
