@@ -139,18 +139,29 @@ def apply_plan(plan, folder, extras=()):
 
 
 def undo(log):
+    try:
+        lines = Path(log).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as e:
+        print(f"Cannot read the log: {e}")
+        return 1
     failed = 0
-    for line in reversed(Path(log).read_text(encoding="utf-8").splitlines()):
-        entry = json.loads(line)
+    for number, line in reversed(list(enumerate(lines, 1))):
+        try:
+            entry = json.loads(line)
+            if not isinstance(entry, dict):
+                old, new = map(Path, entry)
+        except (ValueError, TypeError):
+            failed += 1
+            print(f"FAILED    line {number} of the log is damaged, skipped")
+            continue
         if isinstance(entry, dict):
             print(f"deleted, cannot restore: {Path(entry['deleted']).name} "
                   f"(identical to {Path(entry['identical_to']).name})")
             continue
-        old, new = entry
         try:
-            rename(Path(new), Path(old))
-            print(f"restored  {Path(old).name}")
+            rename(new, old)
+            print(f"restored  {old.name}")
         except OSError as e:
             failed += 1
-            print(f"FAILED    {Path(new).name}: {e}")
+            print(f"FAILED    {new.name}: {e}")
     return 1 if failed else 0

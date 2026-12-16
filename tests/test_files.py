@@ -110,3 +110,17 @@ def test_failed_case_only_rename_restores_the_name(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disk error"):
         renamer.rename(source, tmp_path / "game.nsp")
     assert [p.name for p in tmp_path.iterdir()] == ["GAME.nsp"]
+
+
+def test_undo_skips_damaged_lines(tmp_path):
+    source, target = tmp_path / "a.nsp", tmp_path / "b.nsp"
+    source.write_bytes(b"1")
+    log, *_ = renamer.apply_plan([(source, target)], tmp_path)
+    with open(log, "a", encoding="utf-8") as f:
+        f.write('["/cut/off')
+    assert renamer.undo(log) == 1  # reported, but the rest is still restored
+    assert source.exists()
+
+
+def test_undo_reports_a_missing_log(tmp_path):
+    assert renamer.undo(tmp_path / "missing.jsonl") == 1
