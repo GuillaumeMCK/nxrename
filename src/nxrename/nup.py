@@ -69,7 +69,11 @@ def read_nup(path):
         # verified below) proves that nothing was cut off.
         toc_is_last = toc_at > 0x80 and toc_at + toc_size == total
         if file_size != total and not toc_is_last:
-            raise ValueError("file is truncated or has extra data")
+            expected = max(file_size, toc_at + toc_size)
+            if total < expected:
+                raise ValueError(
+                    f"incomplete: {total:,} of {expected:,} bytes (still copying?)")
+            raise ValueError(f"file has {total - expected:,} bytes of extra data")
         if not 0 < count <= 4096 or not 0x30 + count * 0x40 <= toc_size <= min(total, 1 << 28):
             raise ValueError("invalid NUP header")
         toc = read_at(f, toc_at, toc_size)

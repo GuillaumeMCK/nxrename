@@ -59,6 +59,24 @@ def test_truncated_or_tampered_file_is_rejected(tmp_path):
             read_nup(path)
 
 
+def test_size_mismatch_says_which_way(tmp_path):
+    path = make_nup(tmp_path / "a.nup", [(0x0100AAAAAAAA0000, 0, 0)])
+    good = path.read_bytes()
+    path.write_bytes(good[:-1])
+    with pytest.raises(ValueError, match=r"incomplete: 239 of 240 bytes"):
+        read_nup(path)
+    path.write_bytes(good + b"xx")
+    with pytest.raises(ValueError, match="2 bytes of extra data"):
+        read_nup(path)
+    # table of contents last, header size too small: still cut off, not too long
+    header = bytearray(good[:0x80])
+    struct.pack_into("<Q", header, 0x08, 0x180)
+    struct.pack_into("<Q", header, 0x40, 200)
+    path.write_bytes((bytes(header) + b"x" * 0x100 + good[0x80:])[:-1])
+    with pytest.raises(ValueError, match="incomplete: 495 of 496 bytes"):
+        read_nup(path)
+
+
 def test_table_of_contents_at_the_end_is_accepted(tmp_path):
     path = make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 196608, 0)])
     data = path.read_bytes()
