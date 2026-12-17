@@ -4,8 +4,11 @@ import os
 import re
 from collections import defaultdict
 
+from .naming import DISPLAY_VERSION
+
 EXTRA = r"(UPD v\d+|\d+ (BASE|UPD|DLC))"  # one entry of a [+UPD v65536, 2 DLC] tag
-CANONICAL = re.compile(r" \[[0-9A-F]{16}\]\[(BASE|UPD|DLC)\]\[v\d+\]"
+CANONICAL = re.compile(rf" \[[0-9A-F]{{16}}\](\[{DISPLAY_VERSION}\])?"
+                       r"\[(BASE|UPD|DLC)\]\[v\d+\]"
                        rf"(\[\+{EXTRA}(, {EXTRA})*\])?\.\w+$")
 
 

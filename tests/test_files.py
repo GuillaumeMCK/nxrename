@@ -53,6 +53,11 @@ def test_filename_fallback_types(tmp_path, name, kind, app):
     assert (item["type"], item["app"]) == (kind, app)
 
 
+def test_filename_fallback_keeps_the_display_version(tmp_path):
+    [item] = guess_from_filename(tmp_path / "G [0400AAAAAAAA0000][1.1.10][BASE][v0].nup")
+    assert item["display"] == "1.1.10"
+
+
 def test_filename_fallback_leaves_bundles_alone(tmp_path):
     with pytest.raises(ValueError, match="bundle"):
         guess_from_filename(tmp_path / "G [0400AAAAAAAA0000][BASE][v0][+1 DLC].nup")

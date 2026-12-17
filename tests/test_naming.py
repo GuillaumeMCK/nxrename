@@ -36,6 +36,13 @@ def test_bundle_tag_shows_update_version_and_dlc_count():
     assert CANONICAL.search(name)  # --dedupe must see it as well named
 
 
+def test_display_version_follows_the_id():
+    items = [dict(item("0100AAAAAAAA0000", "BASE"), display="1.1.10")]
+    name = build_name(items, DB, ".nup")
+    assert name == "Some Game - Deluxe [0100AAAAAAAA0000][1.1.10][BASE][v0].nup"
+    assert CANONICAL.search(name)
+
+
 def test_original_name_beats_switch_2_edition():
     entries = [{"id": "01", "name": "Game – Nintendo Switch™ 2 Edition"},
                {"id": "01", "name": "Game"}]

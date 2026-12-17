@@ -7,6 +7,7 @@ import zlib
 from pathlib import Path
 
 from .containers import list_files, read_at
+from .naming import DISPLAY_VERSION
 from .nup import read_nup
 from .titleid import make_item
 
@@ -137,4 +138,8 @@ def guess_from_filename(path):
         kind = "DLC" if n & 0xFFF else "BASE"
     if not ver and kind != "BASE":
         raise ValueError("no version in filename")
-    return [make_item(n, int(ver.group(1)) if ver else 0, kind)]
+    item = make_item(n, int(ver.group(1)) if ver else 0, kind)
+    display = re.search(rf"\]\s*\[({DISPLAY_VERSION})\]", path.name)
+    if display and path.suffix.lower() == ".nup":
+        item["display"] = display.group(1)
+    return [item]

@@ -34,14 +34,30 @@ def test_update_stored_under_game_id_gets_its_own_id(tmp_path):
     assert (update["id"], update["app"]) == ("0100AAAAAAAA0800", base["id"])
 
 
-@pytest.mark.parametrize("meta", [
-    tlv(5, b"My Game"),                        # spec numbering
-    tlv(3, b"1.2.0") + tlv(4, b"My Game"),     # reference packer numbering
-    tlv(4, b"2.0.1a") + tlv(5, b"My Game"),    # version with a letter
+@pytest.mark.parametrize("meta, tag", [
+    (tlv(5, b"My Game"), ""),                              # spec numbering
+    (tlv(3, b"1.2.0") + tlv(4, b"My Game"), "[1.2.0]"),    # reference packer numbering
+    (tlv(4, b"2.0.1a") + tlv(5, b"My Game"), "[2.0.1a]"),  # version with a letter
+    (tlv(3, b"\xff\xd8icon") + tlv(4, b"1.1.10") + tlv(5, b"My Game"), "[1.1.10]"),
 ])
-def test_name_in_file_is_used_when_titledb_lacks_it(tmp_path, meta):
+def test_name_and_version_come_from_the_file(tmp_path, meta, tag):
     items = read_nup(make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 0, 0)], meta))
-    assert build_name(items, {}, ".nup") == "My Game [0400AAAAAAAA0000][BASE][v0].nup"
+    assert build_name(items, {}, ".nup") == f"My Game [0400AAAAAAAA0000]{tag}[BASE][v0].nup"
+
+
+def test_display_version_of_an_update_only_file(tmp_path):
+    """It may be stored with the DLC when that comes first."""
+    path = make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA1001, 0, 2),
+                                         (0x0400AAAAAAAA0000, 65536, 1)],
+                    tlv(4, b"1.1.0") + tlv(5, b"My Game"))
+    assert (build_name(read_nup(path), {}, ".nup")
+            == "My Game [0400AAAAAAAA0000][1.1.0][UPD][v65536][+1 DLC].nup")
+
+
+def test_absurdly_long_version_is_ignored(tmp_path):
+    meta = tlv(4, b"1." + b"9" * 300) + tlv(5, b"My Game")
+    [item] = read_nup(make_nup(tmp_path / "a.nup", [(0x0400AAAAAAAA0000, 0, 0)], meta))
+    assert item["display"] is None
 
 
 def test_initials_are_spelled_out_from_the_dump_name(tmp_path):

@@ -1,7 +1,12 @@
-"""Build the target filename: Game Name [ID][TYPE][vN][+what else is inside].ext"""
+"""Build the target filename: Game Name [ID][TYPE][vN][+what else is inside].ext
+
+nup files that store a display version get it after the ID: [ID][1.1.10][TYPE][vN]
+"""
 import re
 import unicodedata
 
+# "1.1.10", "2.0.1a"; bounded so that a damaged file cannot fill the filename
+DISPLAY_VERSION = r"\d{1,5}(?:\.\d{1,5}){1,4}[A-Za-z]?"
 ORDER = {"BASE": 0, "UPD": 1, "DLC": 2}
 
 
@@ -64,7 +69,8 @@ def build_name(items, db, ext):
         inside = ", ".join(f"{m['type']} {m['id']} v{m['version']}" for m in items)
         raise ValueError(f"no name found for {main['id']} in TitleDB or in the file. "
                          f"Contains: {inside}")
-    tags = f"[{main['id']}][{main['type']}][v{main['version']}]"
+    display = f"[{main['display']}]" if main.get("display") else ""
+    tags = f"[{main['id']}]{display}[{main['type']}][v{main['version']}]"
     tags += contents_tag(items, main)
     suffix = f" {tags}{ext.lower()}"
     while len((name + suffix).encode("utf-8")) > 240:  # filesystem name limit

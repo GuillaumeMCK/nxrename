@@ -12,7 +12,8 @@ from TitleDB.
 
 [`nup`](https://github.com/a55uka/nup) files are unencrypted, so they need neither
 `prod.keys` nor `nstool`. If TitleDB lacks a title, the name stored in the `nup`
-is used and the line is marked as such.
+is used and the line is marked as such. If a `nup` stores the version shown to
+players, it follows the Title ID: `[TITLEID][1.1.10][BASE][v0]`.
 
 The same applies to other formats: retail-only editions and very new games that
 TitleDB lacks are named from the title stored inside the file.
